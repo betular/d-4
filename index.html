@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>3B Elektrik Alan (+ +)</title>
+
+  <script src="https://aframe.io/releases/1.2.0/aframe.min.js"></script>
+  <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar.js"></script>
+</head>
+
+<body style="margin:0; overflow:hidden;">
+
+<a-scene embedded arjs="sourceType: webcam; debugUIEnabled: false;">
+
+  <a-marker preset="hiro">
+
+    <!-- YÜKLER -->
+    <a-sphere position="-1 0 0" radius="0.12" color="red"></a-sphere>
+    <a-sphere position="1 0 0" radius="0.12" color="red"></a-sphere>
+
+    <!-- ALAN -->
+    <a-entity id="field"></a-entity>
+
+  </a-marker>
+
+  <a-entity camera></a-entity>
+
+</a-scene>
+
+<script>
+
+const field = document.querySelector("#field");
+
+// 3B YÜKLER
+const charges = [
+  {x:-1, y:0, z:0, q:1},
+  {x: 1, y:0, z:0, q:1}
+];
+
+// 3B ELEKTRİK ALANI
+function E(x,y,z){
+
+  let Ex = 0, Ey = 0, Ez = 0;
+
+  charges.forEach(c => {
+
+    let dx = x - c.x;
+    let dy = y - c.y;
+    let dz = z - c.z;
+
+    let r = Math.sqrt(dx*dx + dy*dy + dz*dz) + 0.01;
+
+    Ex += c.q * dx / (r*r*r);
+    Ey += c.q * dy / (r*r*r);
+    Ez += c.q * dz / (r*r*r);
+
+  });
+
+  return {Ex,Ey,Ez};
+}
+
+// 3B FIELD LINE
+function createLine(x0,y0,z0){
+
+  let x = x0;
+  let y = y0;
+  let z = z0;
+
+  for(let i=0;i<70;i++){
+
+    let f = E(x,y,z);
+
+    let Ex = f.Ex;
+    let Ey = f.Ey;
+    let Ez = f.Ez;
+
+    let mag = Math.sqrt(Ex*Ex + Ey*Ey + Ez*Ez);
+
+    if(mag < 0.001) break;
+
+    let step = 0.05;
+
+    let dx = Ex/mag * step;
+    let dy = Ey/mag * step;
+    let dz = Ez/mag * step;
+
+    let nx = x + dx;
+    let ny = y + dy;
+    let nz = z + dz;
+
+    // YÜK YAKININA GİRME
+    for(let c of charges){
+      let d = Math.sqrt((nx-c.x)**2 + (ny-c.y)**2 + (nz-c.z)**2);
+      if(d < 0.18) return;
+    }
+
+    // ÇİZGİ
+    let line = document.createElement("a-entity");
+
+    line.setAttribute("line", {
+      start: `${x} ${y} ${z}`,
+      end: `${nx} ${ny} ${nz}`,
+      color: "white"
+    });
+
+    field.appendChild(line);
+
+    // OK (seyrek)
+    if(i % 10 === 0){
+
+      let angleZ = Math.atan2(dy, dx) * 180/Math.PI;
+
+      let arrow = document.createElement("a-cone");
+
+      arrow.setAttribute("color","white");
+      arrow.setAttribute("radius-bottom","0.02");
+      arrow.setAttribute("height","0.06");
+
+      arrow.setAttribute("position", `${nx} ${ny} ${nz}`);
+      arrow.setAttribute("rotation", `0 0 ${angleZ-90}`);
+
+      field.appendChild(arrow);
+    }
+
+    x = nx;
+    y = ny;
+    z = nz;
+  }
+}
+
+// KÜRESEL BAŞLANGIÇ DAĞILIMI (GERÇEK 3B HİS)
+for(let theta=0; theta<360; theta+=30){
+
+  for(let phi=-60; phi<=60; phi+=30){
+
+    let t = theta * Math.PI/180;
+    let p = phi * Math.PI/180;
+
+    let r = 0.2;
+
+    let x = r * Math.cos(p) * Math.cos(t);
+    let y = r * Math.sin(p);
+    let z = r * Math.cos(p) * Math.sin(t);
+
+    // SOL YÜK
+    createLine(-1+x, y, z);
+
+    // SAĞ YÜK
+    createLine( 1+x, y, z);
+  }
+}
+
+</script>
+
+</body>
+</html>
